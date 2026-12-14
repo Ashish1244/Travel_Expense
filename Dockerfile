@@ -1,14 +1,14 @@
 # Base Image
- FROM python: 3.10.11
+ FROM python:3.10.11
 
 # WorkDir
 WORKDIR /app
 
 # Copy
-COPY ./app
+COPY . .
 
 # Run
-RUN pip install -r requirments.txt
+RUN pip install -r requirements.txt
 
 # Port
 EXPOSE 5000
