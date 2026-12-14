@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Travel Prediction Dashboard</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f3f6fb;color:#172033}
+header{background:linear-gradient(120deg,#172554,#2563eb);color:white;padding:34px 20px;text-align:center}
+header h1{margin:0 0 8px;font-size:30px}header p{margin:0;color:#dbeafe}
+.container{max-width:1050px;margin:28px auto;padding:0 16px}.tabs{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+.tabs button{border:0;padding:12px 18px;border-radius:9px;cursor:pointer;background:#dbeafe;color:#1e3a8a;font-weight:700}
+.tabs button.active{background:#2563eb;color:white}.panel{display:none;background:white;padding:25px;border-radius:14px;box-shadow:0 5px 22px #0f172a12}
+.panel.active{display:block}.panel h2{margin-top:0}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:7px}input,select{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:8px;background:white;font-size:15px}
+.submit{margin-top:20px;border:0;border-radius:8px;background:#2563eb;color:white;padding:12px 22px;font-size:15px;font-weight:700;cursor:pointer}
+.submit:disabled{opacity:.6;cursor:wait}.result{display:none;margin-top:18px;padding:15px;border-radius:9px;background:#ecfdf5;color:#065f46;font-weight:700}
+.result.error{background:#fef2f2;color:#991b1b}.hint{color:#64748b;font-size:13px;margin-top:16px}
+@media(max-width:600px){header h1{font-size:24px}.panel{padding:18px}}
+</style></head><body>
+<header><h1>Travel Prediction Dashboard</h1><p>Predict flight prices, hotel prices and user gender</p></header>
+<main class="container">
+<div class="tabs">
+<button class="active" onclick="showPanel('flight',this)">Flight Price</button>
+<button onclick="showPanel('hotel',this)">Hotel Price</button>
+<button onclick="showPanel('gender',this)">Gender Classification</button>
+</div>
+<section id="flight" class="panel active"><h2>Flight Price Prediction</h2>
+<form onsubmit="predict(event,'/predict/flight','flight-result','flight-button','flight')"><div class="fields">
+<div><label>From</label><select name="from" required>{% for value in flight_categories['from'] %}<option value="{{ value }}">{{ value }}</option>{% endfor %}</select></div>
+<div><label>To</label><select name="to" required>{% for value in flight_categories['to'] %}<option value="{{ value }}">{{ value }}</option>{% endfor %}</select></div>
+<div><label>Flight Type</label><select name="flightType" required>{% for value in flight_categories['flightType'] %}<option value="{{ value }}">{{ value }}</option>{% endfor %}</select></div>
+<div><label>Agency</label><select name="agency" required>{% for value in flight_categories['agency'] %}<option value="{{ value }}">{{ value }}</option>{% endfor %}</select></div>
+<div><label>Time</label><input name="time" type="number" step="any" required></div>
+<div><label>Distance</label><input name="distance" type="number" step="any" required></div>
+</div><button class="submit" id="flight-button" type="submit">Predict Flight Price</button></form>
+<div id="flight-result" class="result" aria-live="polite"></div></section>
+<section id="hotel" class="panel"><h2>Hotel Price Prediction</h2>
+<form onsubmit="predict(event,'/predict/hotel','hotel-result','hotel-button','hotel')"><div class="fields">
+<div><label>Hotel Name</label><select name="name" required>{% for value in hotel_categories['name'] %}<option value="{{ value }}">{{ value }}</option>{% endfor %}</select></div>
+<div><label>Place</label><select name="place" required>{% for value in hotel_categories['place'] %}<option value="{{ value }}">{{ value }}</option>{% endfor %}</select></div>
+<div><label>Days</label><input name="days" type="number" step="any" min="0" required></div>
+<div><label>Total</label><input name="total" type="number" step="any" min="0" required></div>
+</div><button class="submit" id="hotel-button" type="submit">Predict Hotel Price</button></form>
+<div id="hotel-result" class="result" aria-live="polite"></div></section>
+<section id="gender" class="panel"><h2>Gender Classification</h2>
+<form onsubmit="predict(event,'/predict/gender','gender-result','gender-button','gender')"><div class="fields">
+<div><label>Company</label><select name="company" required>{% for value in user_categories['company'] %}<option value="{{ value }}">{{ value }}</option>{% endfor %}</select></div>
+<div><label>Age</label><input name="age" type="number" step="any" min="0" required></div>
+</div><button class="submit" id="gender-button" type="submit">Predict Gender</button></form>
+<div id="gender-result" class="result" aria-live="polite"></div><p class="hint">This is a machine-learning prediction and may not be accurate for every individual.</p></section>
+</main>
+<script>
+function showPanel(id,button){document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');button.classList.add('active')}
+async function predict(event,endpoint,resultId,buttonId,formId){
+event.preventDefault();const form=event.target,button=document.getElementById(buttonId),result=document.getElementById(resultId);
+const payload=Object.fromEntries(new FormData(form).entries());for(const key of Object.keys(payload)){const field=form.elements.namedItem(key);if(field&&field.type==='number')payload[key]=Number(payload[key])}
+button.disabled=true;button.textContent='Predicting...';result.style.display='block';result.classList.remove('error');result.textContent='Please wait while the model makes a prediction...';
+try{const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw new Error(data.error||'Prediction request failed.');
+if(formId==='flight')result.textContent='Predicted Flight Price: '+Number(data.predicted_flight_price).toFixed(2);else if(formId==='hotel')result.textContent='Predicted Hotel Price: '+Number(data.predicted_hotel_price).toFixed(2);else result.textContent='Predicted Gender: '+data.predicted_gender;
+}catch(error){result.classList.add('error');result.textContent='Error: '+error.message}finally{button.disabled=false;button.textContent=formId==='flight'?'Predict Flight Price':formId==='hotel'?'Predict Hotel Price':'Predict Gender'}
+}
+</script></body></html>
